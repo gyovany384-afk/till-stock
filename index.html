@@ -322,6 +322,9 @@
   .sp-confirm{ flex:1; min-width:0; height:54px; border:none; border-radius:12px; background:var(--accent);
     color:#fff; font-size:16px; font-weight:700; }
   .sp-confirm:disabled{ opacity:.65; }
+  /* The price could not be checked (30 Nov 2026): said inside the panel, over Confirm. */
+  .sp-note{ font-size:13px; font-weight:600; line-height:1.45; padding:9px 12px; border-radius:11px;
+    color:var(--warn); background:var(--warn-bg); }
   /* LEAVE IT HAS A LINE OF ITS OWN, under the rest: beside them it squeezed
      "Try again" onto two lines on a 390px phone and cut it off on a 360px one. */
   .sellpanel{ flex-wrap:wrap; }
@@ -1809,7 +1812,8 @@
       + '<label class="sp-price"><span class="l">Price each</span><span class="cur">$</span>'
       + '<input id="spPrice" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="9" aria-label="Price each"'
       + ' style="width:' + priceWidth(sale.price) + '" value="' + esc(sale.price) + '"' + (lock ? ' disabled' : '') + '></label>'
-      + '<button type="button" class="sp-confirm" data-act="confirm"' + (busy ? ' disabled' : '') + '>' + word + '</button>'
+      + '<div class="sp-note" role="status"' + (uncheckedShown() ? '' : ' hidden') + '>' + PRICE_UNCHECKED + '</div>'
+      + '<button type="button" class="sp-confirm" data-act="confirm"' + (confirmHeld() ? ' disabled' : '') + '>' + word + '</button>'
       + (sale.pendingId && !busy ? '<button type="button" class="sp-leave" data-act="leave">Leave it</button>' : '')
       + '</div>';
   }
@@ -1873,33 +1877,83 @@
   // it read, and its Price box sends it: left alone, the next sale from here
   // would go out at the old one. So one tire's price is read again when its sell
   // panel opens, and after a sale or a recount of it.
+  //
+  // CONFIRM IS HELD UNTIL THAT ANSWER IS IN (the second review): pressed first,
+  // the sale went out at the old price. What he presses on is what is in front of
+  // him. A read that fails, or is slower than PRICE_WAIT_MS, lets go and says so
+  // inside the panel, which needs no redraw and talks over nothing else said.
+  // ONLY THE LATEST ASK ABOUT A TIRE IS BELIEVED: an older one landing last put
+  // the old price back.
+  var PRICE_WAIT_MS = 4000;
+  var priceAsks = {};
+  var PRICE_UNCHECKED = 'Couldn\u2019t check this price with the stock room \u2014 look at it before you Confirm.';
+  function confirmHeld(){ return !!sale && (sale.busy || (!!sale.checking && !sale.pendingId)); }
+  // Not over a price he typed, nor a sale already sent.
+  function uncheckedShown(){ return !!sale && !!sale.unchecked && !sale.typed && !sale.pendingId && !sale.busy; }
+  // The button and the note alone, in place: a redraw would drop a keyboard that is up.
+  function drawCheck(){
+    var panel = $('list').querySelector('.sellpanel:not(.recount)');
+    if (!panel || !sale) return;
+    var b = panel.querySelector('[data-act="confirm"]');
+    if (b) b.disabled = confirmHeld();
+    var n = panel.querySelector('.sp-note');
+    if (n) n.hidden = !uncheckedShown();
+  }
   function readPrice(id){
     if (!session) return;
     var mine = sessionGen;
+    var ask = priceAsks[id] = (priceAsks[id] || 0) + 1;
+    var asking = (sale && sale.id === id && !sale.pendingId) ? sale : null;
+    if (asking){ asking.checking = ask; asking.unchecked = false; drawCheck(); }
+    // The panel this read holds, if it is still the one on screen and still held by it.
+    var holding = function(){ return !!asking && sale === asking && asking.checking === ask; };
+    var timer = null;
+    // NEVER LEFT HELD, the sign-in dying under the read included: Confirm then
+    // answers for itself that the session expired.
+    var failed = function(){
+      clearTimeout(timer);
+      if (!holding()) return;
+      asking.checking = 0;
+      asking.unchecked = true;
+      drawCheck();
+    };
+    if (asking) timer = setTimeout(failed, PRICE_WAIT_MS);
     authedGet('/rest/v1/products?select=id,price_cents&id=eq.' + encodeURIComponent(id), { 'Accept-Profile': SCHEMA }).then(function(res){
       return res.ok ? res.json() : null;
     }).then(function(found){
       // THIS SIGN-IN, AND ONLY THIS ONE, as every other read.
-      if (sessionGen !== mine || !session) return;
+      if (sessionGen !== mine || !session){ failed(); return; }
+      if (priceAsks[id] !== ask) return;
       var r = (Array.isArray(found) ? found : []).filter(function(x){ return x && x.id === id; })[0];
       var p = productById(id);
-      if (!r || !p || r.price_cents === null || r.price_cents === undefined) return;
+      if (!r || !p || r.price_cents === null || r.price_cents === undefined){ failed(); return; }
+      clearTimeout(timer);
+      if (holding()) asking.checking = 0;
       var price = (Number(r.price_cents) || 0) / 100;
-      if (p.sellPrice === price) return;
+      var moved = p.sellPrice !== price;
       p.sellPrice = price;
-      // NEVER DRAWN OVER A BOX BEING TYPED IN: the list would be rebuilt and
-      // the keyboard dropped. An untouched price box is put right where it is.
-      var at = document.activeElement;
-      if (at && at.tagName === 'INPUT'){
-        if (at.id === 'spPrice' && sale && sale.id === id && !sale.typed && !sale.pendingId){
+      if (sale && sale.id === id){
+        // A late answer after all: the note is no longer true.
+        sale.unchecked = false;
+        // AN UNTOUCHED PRICE BOX IS PUT RIGHT WHERE IT IS, whatever has the
+        // keyboard. Selected again if it is the box in hand, as the tap left it.
+        if (!sale.typed && !sale.pendingId){
           sale.price = priceText(price);
-          at.value = sale.price;
-          at.style.width = priceWidth(sale.price);
+          var box = $('list').querySelector('#spPrice');
+          if (box && box.value !== sale.price){
+            box.value = sale.price;
+            box.style.width = priceWidth(sale.price);
+            if (document.activeElement === box) box.setSelectionRange(0, box.value.length);
+          }
         }
-        return;
       }
-      renderList();
-    }).catch(function(){});
+      // NEVER DRAWN OVER A BOX BEING TYPED IN: the list would be rebuilt and the
+      // keyboard dropped. The search box is outside the list, so it is safe.
+      var at = document.activeElement;
+      var inList = !!at && at.tagName === 'INPUT' && $('list').contains(at);
+      if (moved && !inList) renderList();
+      drawCheck();
+    }).catch(failed);
   }
   // The tire as the messages name it: size and brand, else the code.
   function tireName(p){
@@ -1927,7 +1981,7 @@
   }
 
   function confirmSale(){
-    if (!sale || sale.busy) return;
+    if (!sale || confirmHeld()) return;
     var p = productById(sale.id);
     // A FIRST PRESS NEEDS ITS TIRE ON THE LIST; A RETRY DOES NOT. The counter
     // may have archived or merged it since the first send, and the database
@@ -4917,6 +4971,7 @@
       e.target.style.width = priceWidth(v);
       sale.price = v;
       sale.typed = true;
+      drawCheck();
     }
   });
   // THE WHOLE PRICE IS SELECTED WHEN THE BOX IS TAPPED — the Opus review. The

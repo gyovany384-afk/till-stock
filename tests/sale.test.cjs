@@ -148,6 +148,138 @@ const two = () => [row({ id: 'p1', qty: 10 }), row({ id: 'p2', size: '195/65R15'
     w.close();
   }
 
+  // ---- Confirm waits for the price (the second review, 30 Nov 2026) -------------
+  // The one-tire price reads are held here and answered by hand, in any order.
+  const heldPrices = (w) => {
+    const asks = [];
+    const real = w.fetch;
+    w.fetch = (u, init) => (String(u).indexOf('select=id,price_cents') === -1 ? real(u, init)
+      : new Promise((resolve, reject) => asks.push({
+        cents: (c) => resolve(reply([{ id: 'p1', price_cents: c }])),
+        status: (n) => resolve(reply({}, n)),
+        drop: () => reject(new Error('offline')),
+      })));
+    return asks;
+  };
+  const confirmOff = (w) => $(w, '[data-act="confirm"]').disabled === true;
+  const noted = (w) => { const n = $(w, '.sp-note'); return Boolean(n) && !n.hidden && /Couldn.t check this price/.test(n.textContent); };
+  {
+    const { w, sales } = phone({ rows: two() });
+    await wait(60);
+    const asks = heldPrices(w);
+    await tap(w, '.row[data-id="p1"] .prices')
+    ok('Confirm is held while the price is being read', confirmOff(w) && $(w, '[data-act="confirm"]').textContent === 'Confirm');
+    await tap(w, '[data-act="confirm"]')
+    ok('and a press then sells nothing', sales.length === 0, sales.length);
+    await tap(w, '[data-act="plus"]')
+    ok('still held after the panel is redrawn', confirmOff(w) && panelQty(w) === '2');
+    asks[0].cents(11500); await wait(20)
+    ok('the answer puts the new price up and lets go', !confirmOff(w) && $(w, '#spPrice').value === '115.00', $(w, '#spPrice').value);
+    await tap(w, '[data-act="confirm"]'); await wait(20)
+    ok('and the sale goes out at the price on screen', sales.length === 1 && sales[0].p_price_cents === 11500, sales[0]);
+    w.close();
+  }
+  {
+    const { w } = phone({ rows: two() });
+    await wait(60);
+    const asks = heldPrices(w);
+    await tap(w, '.row[data-id="p1"] .prices')
+    asks[0].cents(12900); await wait(20)
+    ok('a price that has not changed lets go too, saying nothing', !confirmOff(w) && !noted(w) && said(w) === '', said(w));
+    w.close();
+  }
+  for (const how of ['drop', 'refusal']) {
+    const { w, sales } = phone({ rows: two() });
+    await wait(60);
+    const asks = heldPrices(w);
+    await tap(w, '.row[data-id="p1"] .prices')
+    if (how === 'drop') asks[0].drop(); else asks[0].status(500);
+    await wait(20)
+    ok('a failed read (' + how + ') lets go and says the price was not checked', !confirmOff(w) && noted(w));
+    await tap(w, '[data-act="confirm"]'); await wait(20)
+    ok('and the sale can still be made', sales.length === 1 && sales[0].p_price_cents === 12900, sales[0]);
+    w.close();
+  }
+  {
+    const { w } = phone({ rows: two() });
+    await wait(60);
+    const asks = heldPrices(w);
+    await tap(w, '.row[data-id="p1"] .prices')
+    await typeIn2(w, '150')
+    asks[0].drop(); await wait(20)
+    ok('with a price typed, a failed read says nothing', !confirmOff(w) && !noted(w) && $(w, '#spPrice').value === '150');
+    w.close();
+  }
+  {
+    const { w } = phone({ rows: two() });
+    await wait(60);
+    const asks = heldPrices(w);
+    await tap(w, '.row[data-id="p1"] .prices')
+    // Closed and opened again: two asks in the air, and the older lands last.
+    await tap(w, '.row[data-id="p1"] .prices'); await tap(w, '.row[data-id="p1"] .prices')
+    asks[1].cents(9900); await wait(20)
+    asks[0].cents(11500); await wait(20)
+    ok('an older answer landing last is not believed', $(w, '#spPrice').value === '99.00' && !confirmOff(w), $(w, '#spPrice').value);
+    w.close();
+  }
+  {
+    const { w } = phone({ rows: two() });
+    await wait(60);
+    const asks = heldPrices(w);
+    await tap(w, '.row[data-id="p1"] .prices')
+    await wait(4200)
+    ok('a read that never answers lets go after a few seconds, and says so', !confirmOff(w) && noted(w));
+    asks[0].cents(11500); await wait(20)
+    ok('and its late answer still puts the price up and takes the warning down', $(w, '#spPrice').value === '115.00' && !noted(w), $(w, '#spPrice').value);
+    w.close();
+  }
+  // A keyboard up while the answer comes in (the second review's re-check).
+  {
+    const { w, sales } = phone({ rows: two() });
+    await wait(60);
+    const asks = heldPrices(w);
+    await tap(w, '.row[data-id="p1"] .prices')
+    $(w, '#q').focus()
+    asks[0].cents(11500); await wait(20)
+    ok('with the search box in hand, the new price still reaches the box', $(w, '#spPrice').value === '115.00' && w.document.activeElement.id === 'q', $(w, '#spPrice').value);
+    await tap(w, '[data-act="confirm"]'); await wait(20)
+    ok('and that is what the sale goes out at', sales.length === 1 && sales[0].p_price_cents === 11500, sales[0]);
+    w.close();
+  }
+  {
+    const { w } = phone({ rows: two() });
+    await wait(60);
+    const asks = heldPrices(w);
+    await tap(w, '.row[data-id="p1"] .prices')
+    const box = $(w, '#spPrice'); box.focus()
+    asks[0].cents(11500); await wait(20)
+    ok('the price box in hand is put right in place, all of it selected', $(w, '#spPrice') === box && box.value === '115.00' && box.selectionStart === 0 && box.selectionEnd === 6, [box.value, box.selectionStart, box.selectionEnd]);
+    w.close();
+  }
+  {
+    const { w } = phone({ rows: two() });
+    await wait(60);
+    const asks = heldPrices(w);
+    await tap(w, '.row[data-id="p1"] .prices')
+    const box = $(w, '#spPrice'); box.focus()
+    asks[0].drop(); await wait(20)
+    ok('a failed read is said even with the price box in hand, which is not redrawn', noted(w) && $(w, '#spPrice') === box);
+    await typeIn2(w, '150')
+    ok('typing a price takes the warning down', !noted(w));
+    w.close();
+  }
+  {
+    const { w } = phone({ rows: two() });
+    await wait(60);
+    const real = w.fetch
+    // The price read and the renewal of the sign-in are both turned away.
+    w.fetch = (u, init) => (String(u).indexOf('select=id,price_cents') !== -1 || String(u).indexOf('grant_type=refresh_token') !== -1
+      ? reply({}, 401) : real(u, init))
+    await tap(w, '.row[data-id="p1"] .prices'); await wait(60)
+    ok('a sign-in that dies under the read does not leave Confirm held', Boolean($(w, '[data-act="confirm"]')) && !confirmOff(w));
+    w.close();
+  }
+
   // ---- the price box — 27 Nov 2026 ---------------------------------------------
   const typeIn = async (w, v) => {
     const el = $(w, '#spPrice');
@@ -160,7 +292,7 @@ const two = () => [row({ id: 'p1', qty: 10 }), row({ id: 'p2', size: '195/65R15'
     await wait(60);
     await tap(w, '.row[data-id="p1"] .prices')
     const kids = Array.from(($(w, '.sellpanel') || { children: [] }).children).map((k) => k.className);
-    ok('the price box sits between the count and Confirm', kids[0] === 'sp-row' && kids[1] === 'sp-price' && kids[2] === 'sp-confirm', kids);
+    ok('the price box sits between the count and Confirm', kids[0] === 'sp-row' && kids[1] === 'sp-price' && kids[2] === 'sp-note' && kids[3] === 'sp-confirm' && $(w, '.sp-note').hidden, kids);
     ok('filled with the tire\'s own price', $(w, '#spPrice').value === '129.00', $(w, '#spPrice').value);
     await tap(w, '[data-act="plus"]')
     ok('and kept when the count changes', $(w, '#spPrice').value === '129.00', $(w, '#spPrice').value);
