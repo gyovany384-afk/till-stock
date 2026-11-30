@@ -112,6 +112,42 @@ const two = () => [row({ id: 'p1', qty: 10 }), row({ id: 'p2', size: '195/65R15'
     w.close();
   }
 
+  // ---- the price follows the delivery being sold — 30 Nov 2026 -----------------
+  const typeIn2 = async (w, v) => {
+    const el = $(w, '#spPrice');
+    el.value = v;
+    el.dispatchEvent(new w.Event('input', { bubbles: true }));
+    await wait(10);
+  };
+  {
+    const rows = two();
+    const { w, sales } = phone({ rows });
+    await wait(60);
+    // The counter's book moved the price since this page read it.
+    rows.find((r) => r.id === 'p1').price_cents = 11500;
+    await tap(w, '.row[data-id="p1"] .prices'); await wait(30)
+    ok('opening the sell panel reads the price again', $(w, '#spPrice').value === '115.00', $(w, '#spPrice').value);
+    // This sale hands the tire to another delivery: the book moves the price.
+    const stamp = rows.find((r) => r.id === 'p1');
+    await tap(w, '[data-act="confirm"]'); stamp.price_cents = 9900; await wait(40)
+    ok('that sale went out at the price on screen', sales[0].p_price_cents === 11500, sales[0]);
+    await tap(w, '.row[data-id="p1"] .prices'); await wait(30)
+    await tap(w, '[data-act="confirm"]'); await wait(30)
+    ok('and the next one from this phone goes out at the new price', sales[1].p_price_cents === 9900, sales[1]);
+    w.close();
+  }
+  {
+    const rows = two();
+    const { w } = phone({ rows });
+    await wait(60);
+    await tap(w, '.row[data-id="p1"] .prices'); await wait(30)
+    await typeIn2(w, '150')
+    rows.find((r) => r.id === 'p1').price_cents = 11500;
+    await tap(w, '[data-act="plus"]'); await wait(20)
+    ok('a typed price is never written over', $(w, '#spPrice').value === '150', $(w, '#spPrice').value);
+    w.close();
+  }
+
   // ---- the price box — 27 Nov 2026 ---------------------------------------------
   const typeIn = async (w, v) => {
     const el = $(w, '#spPrice');
@@ -867,7 +903,8 @@ const two = () => [row({ id: 'p1', qty: 10 }), row({ id: 'p2', size: '195/65R15'
     let reads = 0
     const real = w.fetch
     w.fetch = (u, init) => {
-      if (String(u).indexOf('/rest/v1/products') !== -1) { reads += 1; return new Promise(() => {}) }
+      // The stock read, not the one-tire price read the panel makes as it opens.
+      if (String(u).indexOf('/rest/v1/products') !== -1 && String(u).indexOf('select=id,price_cents') === -1) { reads += 1; return new Promise(() => {}) }
       return real(u, init)
     }
     await tap(w, '.row[data-id="p1"] .prices'); await tap(w, '[data-act="confirm"]'); await wait(60)

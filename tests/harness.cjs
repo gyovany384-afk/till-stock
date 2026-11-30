@@ -251,7 +251,9 @@ function phone(opts = {}) {
     }
     if (u.indexOf('/rest/v1/products') !== -1 && /[?&]id=eq\./.test(u)) {
       const id = decodeURIComponent(/[?&]id=eq\.([^&]*)/.exec(u)[1]);
-      return reply(rows.filter((x) => x.id === id).map((x) => ({ location: x.location })));
+      // One tire's price, read again since 30 Nov 2026; else its rack.
+      const price = u.indexOf('select=id,price_cents') !== -1;
+      return reply(rows.filter((x) => x.id === id).map((x) => (price ? { id: x.id, price_cents: x.price_cents } : { location: x.location })));
     }
 
     if (u.indexOf('/rest/v1/products') !== -1) {

@@ -1867,6 +1867,40 @@
     for (var j = 0; j < outProducts.length; j++) if (outProducts[j].id === id) return outProducts[j];
     return null;
   }
+  // THE PRICE CAN MOVE WITH THE COUNT — 30 Nov 2026: the sell price follows the
+  // delivery being sold, so the stock room's book moves it when a sale, a
+  // recount or a van hands a tire to another delivery. This page keeps the price
+  // it read, and its Price box sends it: left alone, the next sale from here
+  // would go out at the old one. So one tire's price is read again when its sell
+  // panel opens, and after a sale or a recount of it.
+  function readPrice(id){
+    if (!session) return;
+    var mine = sessionGen;
+    authedGet('/rest/v1/products?select=id,price_cents&id=eq.' + encodeURIComponent(id), { 'Accept-Profile': SCHEMA }).then(function(res){
+      return res.ok ? res.json() : null;
+    }).then(function(found){
+      // THIS SIGN-IN, AND ONLY THIS ONE, as every other read.
+      if (sessionGen !== mine || !session) return;
+      var r = (Array.isArray(found) ? found : []).filter(function(x){ return x && x.id === id; })[0];
+      var p = productById(id);
+      if (!r || !p || r.price_cents === null || r.price_cents === undefined) return;
+      var price = (Number(r.price_cents) || 0) / 100;
+      if (p.sellPrice === price) return;
+      p.sellPrice = price;
+      // NEVER DRAWN OVER A BOX BEING TYPED IN: the list would be rebuilt and
+      // the keyboard dropped. An untouched price box is put right where it is.
+      var at = document.activeElement;
+      if (at && at.tagName === 'INPUT'){
+        if (at.id === 'spPrice' && sale && sale.id === id && !sale.typed && !sale.pendingId){
+          sale.price = priceText(price);
+          at.value = sale.price;
+          at.style.width = priceWidth(sale.price);
+        }
+        return;
+      }
+      renderList();
+    }).catch(function(){});
+  }
   // The tire as the messages name it: size and brand, else the code.
   function tireName(p){
     var n = (String(p.size || '') + ' ' + String(p.brand || '')).trim();
@@ -2014,6 +2048,7 @@
         // Signed in only, as every other read: signed out during the send, the
         // read would flip to the stock screen and then say the session expired.
         if (!here && session) loadStock();
+        else if (here) readPrice(id);
       });
       // A REFUSAL IS AN ANSWER: nothing was written, so the next press is a new
       // sale. The database's own words are said, or plainer ones where it has
@@ -2374,6 +2409,7 @@
           : 'Count saved: ' + shown + ' — ' + name + (isFinite(before) ? ', was ' + before + '.' : '.') };
         renderList();
         if (!here && session) loadStock();
+        else if (here) readPrice(id);
         // AFTER A MERGE the tire pressed is gone; its rack is left to the counter.
         if (follow) moveRack(id, move, name, said.text, c);
         else if (move && !here){
@@ -4786,6 +4822,7 @@
         price: tapped ? priceText(tapped.sellPrice) : '' };
     }
     renderList();
+    if (openId === id && sale) readPrice(id);
   });
 
   // HOLD THE LEFT HALF for half a second and the quick details open (the
