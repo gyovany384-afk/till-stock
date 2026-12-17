@@ -81,7 +81,7 @@ const text = (w, sel) => Array.from(w.document.querySelectorAll(sel)).map((e) =>
     await wait(80);
     const urls = calls.map((c) => c.url.replace('https://bvyuhdveucdfwaltjoks.supabase.co', ''));
     ok('it asks only the viewer questions and nothing else',
-      urls.length > 0 && urls.every((u) => /\/rpc\/(is_viewer|viewer_products(\?order=id)?)$/.test(u)), urls);
+      urls.length > 0 && urls.every((u) => /\/rpc\/(is_viewer|viewer_products(\?order=id)?|viewer_picture_list\?order=product_id)$/.test(u)), urls);
     ok('it never asks for a table, a sale, a recount or the staff check',
       !urls.some((u) => /\/rest\/v1\/(products|sales|deliveries|notes|settings)|log_sale|recount|is_staff/.test(u)), urls);
     const read = calls.find((c) => c.url.indexOf('viewer_products') !== -1);
