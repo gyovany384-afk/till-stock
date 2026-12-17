@@ -49,7 +49,7 @@
   html{ overscroll-behavior:none; }
   .qd-body, .sheet, .hp-body, .qd-inv .qd-body{ overscroll-behavior:contain; }
   .qd-scrim, .qd-head, .qd-grab, .scrim{ touch-action:none; }
-  body:has(.qdwrap:not([hidden])) .list, body:has(.sheetwrap.on) .list, body:has(.hpwrap:not([hidden])) .list{ overflow:hidden; }
+  body:has(.pvwrap:not([hidden])) .list, body:has(.qdwrap:not([hidden])) .list, body:has(.sheetwrap.on) .list, body:has(.hpwrap:not([hidden])) .list{ overflow:hidden; }
   body{
     font-family:var(--font); background:var(--bg); color:var(--ink);
     -webkit-font-smoothing:antialiased; overscroll-behavior-y:contain;
@@ -371,6 +371,40 @@
   .row.split .half.on .hint{ color:var(--accent); }
   .row.split .main.on .hint{ color:var(--warn); }
   .half:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
+  /* PRODUCT PICTURES — 17 Dec 2026, off the mockup ("build and go live on adminphone only"): a camera strip of its own
+     down the left of the card, so a tap on it never starts a recount or a sale. Blue with pictures, grey without. */
+  .row.split .pics{ flex:0 0 50px; width:50px; padding:0; border:none; border-right:1px dashed var(--line-strong); border-radius:12px 0 0 12px;
+    background:var(--surface-2); color:var(--faint); display:flex; align-items:center; justify-content:center; }
+  .row.split .pics.has{ color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+  .row.split .pics svg{ width:24px; height:24px; }
+  .row.split .pics + .main{ border-radius:0; }
+  .row.split .pics:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
+  .pvwrap{ position:fixed; inset:0; z-index:70; background:#0b0d10; color:#fff; display:flex; flex-direction:column; touch-action:none;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  .pvwrap[hidden], .pvsay[hidden]{ display:none; }
+  .pv-head{ display:flex; align-items:center; gap:12px; padding:calc(14px + var(--safe-top)) 14px 12px; flex:0 0 auto; }
+  .pv-head .t{ flex:1; min-width:0; }
+  .pv-head b{ display:block; font-size:18px; font-weight:800; overflow-wrap:anywhere; }
+  .pv-head span{ display:block; font-size:13px; color:#b6bcc6; overflow-wrap:anywhere; }
+  .pv-x{ width:48px; height:48px; flex:0 0 48px; padding:0; border-radius:12px; border:1px solid #3a3f47; background:#1b1f25; color:#fff;
+    display:flex; align-items:center; justify-content:center; }
+  .pv-x svg{ width:22px; height:22px; }
+  .pv-stage{ flex:1; min-height:0; position:relative; overflow:hidden; }
+  .pv-stage img{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
+  .pv-wait{ position:absolute; inset:16px; border-radius:10px; background:#1b1f25; overflow:hidden; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:12px; padding:20px; text-align:center; font-size:14px; color:#b6bcc6; }
+  .pv-sweep{ position:absolute; inset:0; background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,.08) 50%, transparent 70%); animation:pvsweep 1.2s linear infinite; }
+  .pv-spin{ width:30px; height:30px; border-radius:50%; border:3px solid #3a3f47; border-top-color:#fff; animation:pvspin .8s linear infinite; }
+  @keyframes pvspin{ to{ transform:rotate(360deg); } }
+  @keyframes pvsweep{ from{ transform:translateX(-100%); } to{ transform:translateX(100%); } }
+  @media (prefers-reduced-motion: reduce){ .pv-sweep, .pv-spin{ animation:none; } }
+  .pv-again{ min-height:44px; padding:0 20px; border-radius:12px; border:none; background:var(--accent); color:#fff; font-size:15px; font-weight:700; }
+  .pv-tip{ flex:0 0 auto; text-align:center; font-size:12.5px; color:#8f96a1; padding:10px 14px 8px; min-height:34px; }
+  .pv-tabs{ flex:0 0 auto; display:flex; gap:8px; padding:0 14px calc(18px + var(--safe-bottom)); }
+  .pv-tabs button{ flex:1; min-width:0; min-height:50px; border-radius:12px; border:1px solid #3a3f47; background:#1b1f25; color:#fff; font-size:15px; font-weight:700; overflow-wrap:anywhere; }
+  .pv-tabs button.on{ border-color:var(--accent); background:var(--accent); }
+  .pvsay{ position:fixed; left:24px; right:24px; bottom:calc(28px + var(--safe-bottom)); z-index:71; background:#15181d; color:#fff; border-radius:12px;
+    padding:14px 16px; text-align:center; font-size:14px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,.3); }
   /* HOLD THE LEFT HALF — 28 Oct 2026, his option A off the mockup. The half
      fills with amber while the finger is down, then the quick details open.
      No text selection and no callout, or a phone's own long-press menu fights it. */
@@ -1183,6 +1217,9 @@
 <div class="hpwrap" id="hpWrap" hidden></div>
 <!-- A tire's quick details, held open from the Stock tab — outside #app for the same reason. -->
 <div class="qdwrap" id="qdWrap" hidden></div>
+<!-- A product's pictures, full screen, and the one line said when there are none. -->
+<div class="pvwrap" id="pvWrap" role="dialog" aria-modal="true" aria-label="Product pictures" hidden></div>
+<div class="pvsay" id="pvSay" role="status" hidden></div>
 <div class="sheetwrap" id="sheetWrap">
   <div class="scrim" id="scrim"></div>
   <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Sale"></div>
@@ -1568,6 +1605,7 @@
         loadPending();
         // The off-computer backup warning — only here, on the path that has just proved this account is
         // staff, so an account that is not never asks for a setting that is not theirs to see.
+        loadPicList();
         checkBackup();
         return true;
       });
@@ -1661,6 +1699,7 @@
       // each half stay; he asked for them back.
       var selling = openId === p.id && !!sale, counting = !!count && count.id === p.id;
       html += '<div class="row split' + (selling || counting ? ' open' : '') + (counting ? ' counting' : '') + '" data-id="' + esc(p.id) + '">'
+        + camButton(p.id, nm.title)
         + '<div class="main half' + (counting ? ' on' : '') + '" data-side="count" role="button" tabindex="0" aria-expanded="' + (counting ? 'true' : 'false') + '">'
         + '<div class="name">' + esc(nm.title) + '</div>'
         + (nm.brand ? '<div class="brandline">' + esc(nm.brand) + '</div>' : '')
@@ -3810,6 +3849,8 @@
     try { history.go(-n); } catch(e){ skipPop -= 1; }
   }
   function dropLayer(){
+    // The pictures cover everything, so they are the top layer whenever they are up.
+    if (pv){ endPics(); return; }
     // The quick details sheet is the top layer whenever it is up.
     if (qd){
       if (qd.invoice){ qd.invoice = false; renderQd(); } else endQd();
@@ -4161,6 +4202,7 @@
     health = null; healthAt = null; healthLoading = false; healthErr = null; healthGen += 1; histGen += 1;
     hQ = Object.create(null); hLimit = Object.create(null); hOpen = null; hPage = null;
     qd = null; qdGen += 1; lpCancel(); renderQd();
+    endPics(); picHas = null; picGen += 1; hideSay();
     rewindLayers();
     $('healthList').innerHTML = ''; $('healthBar').innerHTML = '';
     resetAttention();
@@ -4837,6 +4879,9 @@
   // listener on the list rather than one per row, because the rows are redrawn
   // from scratch on every keystroke in the search.
   $('list').addEventListener('click', function(e){
+    // The camera only looks: whatever panel is open, or sale is waiting, stays as it is.
+    var cam = e.target.closest ? e.target.closest('[data-pics]') : null;
+    if (cam){ openPics(cam.getAttribute('data-pics')); return; }
     var act = e.target.closest ? e.target.closest('[data-act]') : null;
     if (act && act.getAttribute('data-act') === 'without'){
       withOut = true; renderList(); return;
@@ -4878,6 +4923,213 @@
     renderList();
     if (openId === id && sale) readPrice(id);
   });
+
+  // ---------- product pictures — 17 Dec 2026 ----------
+  // LOOK ONLY. The pictures are added and named at the counter; this page reads till_stock.product_images (staff only,
+  // db/2026-12-17-product-images.sql in the desktop repo) and writes nothing. The list of who has pictures comes
+  // without the picture text; a product's pictures are read only when somebody opens them.
+  var picHas = null;              // { productId: true }, null until the list has been read
+  var picGen = 0, pvGen = 0;
+  var pv = null;                  // { id, title, brand, rows, at, failed, zoom, x, y } while the pictures are up
+  var pvDown = null, sayTimer = null;
+  var CAM_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  function hasPics(id){ return !!(picHas && picHas[id]); }
+  function camWords(id, name){ return (hasPics(id) ? 'View pictures of ' : 'No pictures of ') + name; }
+  function camButton(id, name){
+    return '<button type="button" class="pics' + (hasPics(id) ? ' has' : '') + '" data-pics="' + esc(id) + '" data-name="' + esc(name) + '" aria-label="' + esc(camWords(id, name)) + '">' + CAM_SVG + '</button>';
+  }
+  // The cameras are recoloured where they stand. The list is NOT redrawn for this: a late answer redrawing it would
+  // take the keyboard out of a price or a count being typed.
+  function paintCameras(){
+    var cams = $('list').querySelectorAll('[data-pics]');
+    for (var i = 0; i < cams.length; i++){
+      var id = cams[i].getAttribute('data-pics');
+      cams[i].classList.toggle('has', hasPics(id));
+      cams[i].setAttribute('aria-label', camWords(id, cams[i].getAttribute('data-name')));
+    }
+  }
+  // Paged and ordered by the key, like the stock read. A read that fails leaves the cameras as they were; a tap on a
+  // grey one asks the database before it says there is nothing.
+  function loadPicList(){
+    if (!session) return;
+    var mine = sessionGen, gen = ++picGen, found = Object.create(null);
+    function page(from, n){
+      if (n > MAX_PAGES) return Promise.resolve();
+      return authedGet('/rest/v1/product_images?select=product_id,slot&order=product_id,slot',
+        { 'Accept-Profile': SCHEMA, 'Range-Unit': 'items', 'Range': from + '-' + (from + PAGE - 1) }).then(function(res){
+        if (!res.ok) throw new Error('pictures');
+        return res.json().then(function(rows){
+          if (!Array.isArray(rows)) throw new Error('pictures');
+          rows.forEach(function(r){ found[r.product_id] = true; });
+          return rows.length < PAGE ? null : page(from + PAGE, n + 1);
+        });
+      });
+    }
+    page(0, 1).then(function(){
+      if (sessionGen !== mine || gen !== picGen) return;
+      picHas = found;
+      paintCameras();
+    }).catch(function(){ /* the next stock read tries again */ });
+  }
+  // One product's pictures, with the picture text. Only a real picture is kept.
+  function readPics(id){
+    return authedGet('/rest/v1/product_images?select=slot,name,data&product_id=eq.' + encodeURIComponent(id) + '&order=slot',
+      { 'Accept-Profile': SCHEMA }).then(function(res){
+      if (!res.ok) throw new Error('pictures');
+      return res.json();
+    }).then(function(rows){
+      if (!Array.isArray(rows)) throw new Error('pictures');
+      return rows.filter(function(r){ return String(r.data || '').indexOf('data:image/') === 0; });
+    });
+  }
+  function hideSay(){ clearTimeout(sayTimer); $('pvSay').hidden = true; $('pvSay').textContent = ''; }
+  function say(words){
+    hideSay();
+    $('pvSay').textContent = words; $('pvSay').hidden = false;
+    sayTimer = setTimeout(hideSay, 2200);
+  }
+  // Signed out under a picture read (the refresh failed): the sign-in box, as for any other read.
+  function picsSignedOut(){
+    if (session) return false;
+    showLogin('Your session expired — sign in again.');
+    return true;
+  }
+  function openPics(id){
+    // Not while a Back is still on its way, and one at a time.
+    if (skipPop > 0 || pv) return;
+    var p = productById(id);
+    if (!p) return;
+    hideSay();
+    if (hasPics(id)){ showPics(p); loadPics(); return; }
+    // Grey: ask before saying there are none. The counter may have added one since the list was read.
+    var mine = sessionGen, gen = ++pvGen;
+    readPics(id).then(function(rows){
+      if (sessionGen !== mine || gen !== pvGen) return;
+      if (!rows.length){ say('No pictures on this product yet'); return; }
+      if (picHas) picHas[id] = true;
+      paintCameras();
+      // Not over something opened while the answer was on its way.
+      if (pv || qd || hPage || skipPop > 0 || tab !== TAB_STOCK) return;
+      showPics(p);
+      pv.rows = rows;
+      renderPics();
+    }).catch(function(){
+      if (gen !== pvGen || picsSignedOut() || sessionGen !== mine) return;
+      say('Couldn’t check for pictures. Check your connection.');
+    });
+  }
+  function showPics(p){
+    var nm = nameLines(p);
+    pvGen += 1;
+    // The keyboard goes down: nothing typed may land in a box under the pictures.
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    pv = { id: p.id, rows: null, at: 0, failed: false, zoom: false, x: 0, y: 0 };
+    pvDown = null;
+    pushLayer();
+    $('pvWrap').innerHTML = '<div class="pv-head"><div class="t"><b>' + esc(nm.title) + '</b><span>' + esc(nm.brand) + '</span></div>'
+      + '<button type="button" class="pv-x" data-pv="close" aria-label="Close pictures"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
+      + '<div class="pv-stage" id="pvStage"></div><div class="pv-tip" id="pvTip"></div><div class="pv-tabs" id="pvTabs"></div>';
+    $('pvWrap').hidden = false;
+    renderPics();
+  }
+  function endPics(){
+    pvGen += 1; pvDown = null;
+    if (!pv) return;
+    pv = null;
+    $('pvWrap').hidden = true; $('pvWrap').innerHTML = '';
+  }
+  function loadPics(){
+    if (!pv) return;
+    var id = pv.id, mine = sessionGen, gen = ++pvGen;
+    pv.failed = false; pv.rows = null;
+    renderPics();
+    readPics(id).then(function(rows){
+      if (sessionGen !== mine || gen !== pvGen || !pv) return;
+      pv.rows = rows; pv.at = 0;
+      // Taken off at the counter since the list was read.
+      if (!rows.length && picHas){ delete picHas[id]; paintCameras(); }
+      renderPics();
+    }).catch(function(){
+      if (gen !== pvGen || picsSignedOut() || sessionGen !== mine || !pv) return;
+      pv.failed = true;
+      renderPics();
+    });
+  }
+  function picTip(){
+    if (!pv || !pv.rows || !pv.rows.length) return '';
+    if (pv.zoom) return 'Drag to move · tap to zoom out';
+    return pv.rows.length > 1 ? 'Tap to zoom · swipe for the other picture' : 'Tap to zoom';
+  }
+  function renderPics(){
+    var stage = $('pvStage'), tabs = $('pvTabs');
+    stage.innerHTML = ''; tabs.innerHTML = '';
+    if (pv.failed){
+      stage.innerHTML = '<div class="pv-wait"><div>Couldn’t load the picture. Check your connection.</div><button type="button" class="pv-again" data-pv="again">Try again</button></div>';
+    } else if (!pv.rows){
+      stage.innerHTML = '<div class="pv-wait"><div class="pv-sweep"></div><div class="pv-spin"></div><div>Loading picture…</div></div>';
+    } else if (!pv.rows.length){
+      stage.innerHTML = '<div class="pv-wait"><div>No pictures on this product now.</div></div>';
+    } else {
+      var cur = pv.rows[pv.at], img = document.createElement('img');
+      img.alt = cur.name || 'Picture';
+      img.src = cur.data;
+      stage.appendChild(img);
+      tabs.innerHTML = pv.rows.map(function(r, i){
+        return '<button type="button" data-pv="tab" data-i="' + i + '" class="' + (i === pv.at ? 'on' : '') + '" aria-pressed="' + (i === pv.at) + '">' + esc(r.name || 'Image') + '</button>';
+      }).join('');
+    }
+    placePic();
+  }
+  function placePic(){
+    var img = $('pvStage').querySelector('img');
+    if (img) img.style.transform = pv.zoom ? 'translate(' + pv.x + 'px,' + pv.y + 'px) scale(2.4)' : '';
+    $('pvTip').textContent = picTip();
+  }
+  function turnPic(i){
+    if (!pv || !pv.rows || i < 0 || i >= pv.rows.length || i === pv.at) return;
+    pv.at = i; pv.zoom = false; pv.x = 0; pv.y = 0;
+    renderPics();
+  }
+  // A GREY CAMERA'S ANSWER IS FOR THE MOMENT IT WAS ASKED. Any touch or key after that means he has moved on (a sale,
+  // a count, a form), and a late answer must not cover it on a weak signal.
+  function dropPicCheck(){ if (!pv) pvGen += 1; }
+  document.addEventListener('pointerdown', dropPicCheck, true);
+  document.addEventListener('keydown', dropPicCheck, true);
+  $('pvWrap').addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('[data-pv]') : null;
+    if (!b || !pv) return;
+    var what = b.getAttribute('data-pv');
+    if (what === 'close') closeLayer();
+    else if (what === 'again') loadPics();
+    else if (what === 'tab') turnPic(Number(b.getAttribute('data-i')));
+  });
+  // Tap to zoom, drag to move while zoomed, swipe for the other picture. One finger only.
+  $('pvWrap').addEventListener('pointerdown', function(e){
+    if (!pv || !pv.rows || !pv.rows.length || e.isPrimary === false) return;
+    var stage = $('pvStage');
+    if (!stage.contains(e.target)) return;
+    pvDown = { cx: e.clientX, cy: e.clientY, x: pv.x, y: pv.y, moved: false };
+    if (stage.setPointerCapture) try { stage.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  $('pvWrap').addEventListener('pointermove', function(e){
+    if (!pvDown || !pv || e.isPrimary === false) return;
+    var dx = e.clientX - pvDown.cx, dy = e.clientY - pvDown.cy;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) pvDown.moved = true;
+    if (!pv.zoom) return;
+    var box = $('pvStage'), mx = box.clientWidth * 0.7, my = box.clientHeight * 0.7;
+    pv.x = Math.max(-mx, Math.min(mx, pvDown.x + dx));
+    pv.y = Math.max(-my, Math.min(my, pvDown.y + dy));
+    placePic();
+  });
+  $('pvWrap').addEventListener('pointerup', function(e){
+    var d = pvDown; pvDown = null;
+    if (!d || !pv || e.isPrimary === false) return;
+    var dx = e.clientX - d.cx, dy = e.clientY - d.cy;
+    if (!d.moved && Math.abs(dx) <= 8 && Math.abs(dy) <= 8){ pv.zoom = !pv.zoom; pv.x = 0; pv.y = 0; placePic(); return; }
+    if (!pv.zoom && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) turnPic(pv.at + (dx < 0 ? 1 : -1));
+  });
+  $('pvWrap').addEventListener('pointercancel', function(){ pvDown = null; });
+  $('pvWrap').addEventListener('contextmenu', function(e){ e.preventDefault(); });
 
   // HOLD THE LEFT HALF for half a second and the quick details open (the
   // mockup's option A, 28 Oct 2026). The half fills with amber while the finger
